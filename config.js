@@ -4,3 +4,4 @@ window.GAME_CONFIG = {
   SUPABASE_ANON_KEY: "sb_publishable_DB44yW3ItB38v4gg-S4iuA_QzOJYLLw",
   SEND_HZ: 12   // network updates per second per player. Lower to 8 if you hit Realtime limits.
 };
+
