@@ -439,7 +439,7 @@ function hostStart(){
 function mkCar(id,name,d,x,y,a,idx,lap,prog,extra){
   return Object.assign({id,name,d,human:false,police:false,gone:false,x,y,a,vx:0,vy:0,speed:0,idx,lap,prog,sc:null,si:0,nitro:0,boost:false,finished:false,ft:null,
     tx:x,ty:y,ta:a,ts:0,tt:0,tb:false,got:false,bustUntil:0,immune:0,ctrl:'remote',route:null,routeFor:null,
-    ai:{skill:.84+Math.random()*.16,look:.9+Math.random()*.3,off:(Math.random()-.5)*110,ph:Math.random()*6.28,aggr:Math.random()<.35,scp:.3+Math.random()*.6}},extra||{});
+    ai:{skill:.84+Math.random()*.16,look:.9+Math.random()*.3,off:(Math.random()-.5)*110,ph:Math.random()*6.28,aggr:Math.random()<.35,scp:.3+Math.random()*.6,gt:(Math.random()-.4)*6000}},extra||{});
 }
 function onStart(pl){
   if(game.active||!pl||!pl.roster)return;
@@ -573,8 +573,9 @@ function aiInput(c){
   let bias=0,ram=false;
   if(near){if(c.ai.aggr&&!near.police){tx=near.x;ty=near.y;ram=true;}else{bias=(side0>0?-1:1)*.8*(1-nd/130);}}
   const d=angd(Math.atan2(ty-c.y,tx-c.x),c.a);
-  let sk=c.ai.skill;const gap=(c.prog-game.refProg)*14;
-  if(gap>2500)sk*=.9;else if(gap>1000)sk*=.95;else if(gap<-2500)sk=Math.min(1,sk+.12);else if(gap<-1000)sk=Math.min(1,sk+.06);
+  let sk=c.ai.skill*(1+.04*Math.sin(now/7000+c.ai.ph*3));const gap=(c.prog-game.refProg)*14;
+  const err=gap-(c.ai.gt+Math.sin(now/22000+c.ai.ph)*1500);
+  if(err>0)sk*=1-clamp(err/7000,0,.25);else sk=Math.min(1.02,sk+clamp(-err/7000,0,.15));
   const vt=MAXV*(1-clamp(curv*.75,0,.6))*sk;
   const slowBehind=near&&!ram&&nd<60&&fwd>vt*.7;
   return{steer:clamp(d*2.4+bias,-1,1),gas:fwd<vt,brake:fwd>vt+70||slowBehind,nitro:c.nitro>=30&&curv<.25&&Math.abs(d)<.25};
@@ -748,8 +749,8 @@ function makeCar3D(d,name,isMe){
   }
   shadow();
   const flame=new THREE.Mesh(new THREE.ConeGeometry(5,26,8),new THREE.MeshBasicMaterial({color:0x29e0ff,transparent:true,opacity:.85}));flame.rotation.z=Math.PI/2;flame.position.set(-36,9,0);flame.visible=false;car.add(flame);
-  root.add(nameSprite(name,'#fff',!isMe));
-  return{root,flame};
+  const ns=nameSprite(name,'#fff',!isMe);root.add(ns);
+  return{root,flame,ns};
 }
 function makePolice(){
   const root=new THREE.Group(),car=new THREE.Group();root.add(car);
@@ -762,7 +763,7 @@ function makePolice(){
   box(2,2.5,5,B(0xfff7b0),23.2,10,8);box(2,2.5,5,B(0xfff7b0),23.2,10,-8);
   shadow();
   const sp=nameSprite('POLICE','#ff6b6b',true);sp.position.y=44;root.add(sp);
-  return{root,flame:new THREE.Object3D(),red,blue,police:true};
+  return{root,flame:new THREE.Object3D(),red,blue,police:true,ns:sp};
 }
 function labelTexture(text,bg,fg){
   const c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');x.fillStyle=bg;x.fillRect(0,0,512,128);x.fillStyle=fg;x.font='bold 70px system-ui,sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(text,256,68);
@@ -819,7 +820,8 @@ function render(dt){
     if(c.gone)continue;
     o.root.position.set(c.x,1.6,c.y);o.root.rotation.y=-c.a;o.flame.visible=!!c.boost;
     if(c.boost)o.flame.scale.set(.8+Math.random()*.5,.8+Math.random()*.4,.8+Math.random()*.4);
-    if(o.police){o.red.visible=flash===0;o.blue.visible=flash===1;}}
+    if(o.police){o.red.visible=flash===0;o.blue.visible=flash===1;}
+    const d=Math.hypot(c.x-camera.position.x,c.y-camera.position.z)+40;o.ns.visible=c!==me&&d>150&&d<1400;o.ns.scale.set(d*.16,d*.04,1);}
   game.pick.forEach((p,i)=>{const m=G3.picks[i],tk=p.taken[me.id];m.visible=!(tk&&now-tk<8000);m.rotation.y+=dt*2.2;m.position.y=16+Math.sin(now/260+i)*3;});
   camAng+=angd(me.a,camAng)*Math.min(1,dt*(Math.abs(me.speed)>25?6:10));
   const sp=clamp(Math.abs(me.speed)/MAXV,0,1.6),dist=96+sp*34,h=46+sp*10;
