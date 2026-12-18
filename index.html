@@ -104,7 +104,7 @@ h3{margin:0 0 10px;font-size:16px}
 <div id="home" class="screen on">
   <div class="card hero">
     <h1>Loop <b>Rush</b></h1>
-    <div class="mut">Long laps, shortcuts, nitro and police. Race up to 5 friends plus CPU drivers (9 cars on every grid).</div>
+    <div class="mut">Long laps, hidden shortcuts, nitro and police. Race up to 5 friends plus CPU drivers (9 cars on every grid).</div>
     <input id="nameIn" maxlength="12" placeholder="Your name" autocomplete="off">
     <button id="createBtn" class="btn big">Create room</button>
     <div class="or">or join a friend's room</div>
@@ -203,7 +203,7 @@ function stripes(g,ac,st,thin){
 function carPreview(cv,d){const g=cv.getContext('2d');g.clearRect(0,0,cv.width,cv.height);g.save();g.translate(cv.width/2,cv.height/2);g.scale(1.5,1.5);drawCar(g,d);g.restore();}
 
 /* ---------- tracks (pure geometry) ---------- */
-const TARGET_LEN=56000; // metres-ish: about 3-4 minutes per lap
+const TARGET_LEN=66000; // metres-ish: about 3-4 minutes per lap
 function chaikin(p,it){for(let k=0;k<it;k++){const q=[];for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];q.push({x:.75*a.x+.25*b.x,y:.75*a.y+.25*b.y},{x:.25*a.x+.75*b.x,y:.25*a.y+.75*b.y});}p=q;}return p;}
 function perim(p){let L=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];L+=Math.hypot(b.x-a.x,b.y-a.y);}return L;}
 function resample(p,sp){const n=p.length;let L=0;const seg=[];for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n];const d=Math.hypot(b.x-a.x,b.y-a.y);seg.push(d);L+=d;}
@@ -219,54 +219,55 @@ function pathArrays(pts,open){
   const N=pts.length,ang=[],nx=[],ny=[];
   for(let i=0;i<N;i++){const a=pts[open?Math.max(0,i-1):(i-1+N)%N],b=pts[open?Math.min(N-1,i+1):(i+1)%N];const t=Math.atan2(b.y-a.y,b.x-a.x);ang.push(t);nx.push(-Math.sin(t));ny.push(Math.cos(t));}
   const curv=[];for(let i=0;i<N;i++){const j=open?Math.min(N-1,i+30):(i+30)%N;curv.push(Math.abs(angd(ang[j],ang[i])));}
-  return{pts,N,ang,nx,ny,curv};
-}
-function findShortcuts(P){
-  const{pts,N,ang}=P,cands=[],step=Math.max(1,Math.round(N*.01));
-  for(let A=Math.round(N*.05);A<N*.9;A+=step){
-    for(const gp of[.06,.08,.1,.13,.16,.2,.25]){
-      const span=Math.round(N*gp),B=A+span;if(B>N*.95)continue;
-      const p0=pts[A],p3=pts[B],chord=Math.hypot(p3.x-p0.x,p3.y-p0.y),arc=span*14;
-      if(chord>arc*.8)continue;
-      const kk=chord*.4,P1={x:p0.x+Math.cos(ang[A])*kk,y:p0.y+Math.sin(ang[A])*kk},P2={x:p3.x-Math.cos(ang[B])*kk,y:p3.y-Math.sin(ang[B])*kk};
-      const bz=[];for(let u=0;u<=1.0001;u+=.02){const v=1-u;bz.push({x:v*v*v*p0.x+3*v*v*u*P1.x+3*v*u*u*P2.x+u*u*u*p3.x,y:v*v*v*p0.y+3*v*v*u*P1.y+3*v*u*u*P2.y+u*u*u*p3.y});}
-      let len=0;for(let i=1;i<bz.length;i++)len+=Math.hypot(bz[i].x-bz[i-1].x,bz[i].y-bz[i-1].y);
-      if(len>arc*.84||arc-len<1800)continue;
-      let tight=false;for(let i=1;i<bz.length-1;i++){const a1=Math.atan2(bz[i].y-bz[i-1].y,bz[i].x-bz[i-1].x),a2=Math.atan2(bz[i+1].y-bz[i].y,bz[i+1].x-bz[i].x),sg=Math.hypot(bz[i+1].x-bz[i].x,bz[i+1].y-bz[i].y);if(sg/Math.max(Math.abs(angd(a2,a1)),1e-4)<230){tight=true;break;}}
-      if(tight)continue;
-      let ok=true;
-      for(let q=6;q<bz.length-6&&ok;q+=2){const b=bz[q];
-        for(let j=0;j<N;j+=3){
-          const e=Math.min(Math.abs(j-A),Math.abs(j-B));
-          const thr=300*Math.min(1,e/(j>A&&j<B?100:50));
-          if(thr<1)continue;
-          if(Math.hypot(pts[j].x-b.x,pts[j].y-b.y)<thr){ok=false;break;}}}
-      if(ok)cands.push({A,B,span,len,save:arc-len,bz});
-    }}
-  cands.sort((a,b)=>Math.abs(a.save-3200)-Math.abs(b.save-3200));
-  const out=[];for(const c of cands){if(out.length>=2)break;if(out.every(o=>c.A>o.B+N*.06||c.B<o.A-N*.06))out.push(c);}
-  return out.sort((a,b)=>a.A-b.A);
+  const rad=[];for(let i=0;i<N;i++){let r=1e9;for(let j=0;j<=30;j+=5){const a=open?Math.min(N-1,i+j):(i+j)%N,b=open?Math.min(N-1,i+j+10):(i+j+10)%N;const da=Math.abs(angd(ang[b],ang[a]));const rr=140/Math.max(da,1e-3);if(rr<r)r=rr;}rad.push(r);}
+  return{pts,N,ang,nx,ny,curv,rad};
 }
 function geom(def){
   let raw;
   if(def.fn){raw=[];for(let i=0;i<240;i++){const t=i/240*Math.PI*2,d=1+Math.sin(t)**2;raw.push({x:Math.cos(t)/d,y:1.5*Math.sin(t)*Math.cos(t)/d});}}
   else raw=chaikin(def.pts.map(p=>({x:p[0],y:p[1]})),def.it);
-  const k=TARGET_LEN/1.1/perim(raw);raw=raw.map(p=>({x:p.x*k,y:p.y*k}));
+  const k=TARGET_LEN/1.2/perim(raw);raw=raw.map(p=>({x:p.x*k,y:p.y*k}));
   const c=resample(raw,40),n=c.length;let ext=1;for(const p of c)ext=Math.max(ext,Math.hypot(p.x,p.y));
   const n1=Math.max(1,Math.round(n*40/3600)),n2=Math.max(1,Math.round(n*40/1000)),ns=def.sec||3,ph=def.ph||0;
   const tan=c.map((p,i)=>{const a=c[(i-1+n)%n],b=c[(i+1)%n];return Math.atan2(b.y-a.y,b.x-a.x);});
+  const nrm=tan.map(t=>({x:-Math.sin(t),y:Math.cos(t)}));
   let env=c.map((p,i)=>{const dth=Math.abs(angd(tan[(i+5)%n],tan[(i-5+n)%n]));const r=400/Math.max(dth,1e-4);let e=clamp((r-300)/700,0,1);if(def.fn)e=Math.min(e,clamp(Math.hypot(p.x,p.y)/(0.22*ext),0,1));return e;});
-  for(let pass=0;pass<2;pass++){const e2=env.slice();for(let i=0;i<n;i++){let a=0;for(let k=-8;k<=8;k++)a+=env[(i+k+n)%n];e2[i]=a/17;}env=e2;}
-  const w=c.map((p,i)=>{const a=c[(i-1+n)%n],b=c[(i+1)%n];let tx=b.x-a.x,ty=b.y-a.y;const m=Math.hypot(tx,ty)||1;tx/=m;ty/=m;
-    const s=i/n;
-    const o=env[i]*(260*Math.sin(2*Math.PI*n1*s+ph)+clamp(.5+.9*Math.sin(2*Math.PI*ns*s+ph*2),0,1)*85*Math.sin(2*Math.PI*n2*s));
-    return{x:p.x-ty*o,y:p.y+tx*o};});
+  for(let pass=0;pass<2;pass++){const e2=env.slice();for(let i=0;i<n;i++){let a=0;for(let q=-8;q<=8;q++)a+=env[(i+q+n)%n];e2[i]=a/17;}env=e2;}
+  // detour bulges: the main road swings out around each one, a shortcut cuts straight across its base
+  const halfW=32,Hb=640,rn=rng((def.seed||1)*7+3),nb=8,bumps=[];
+  for(let q=0;q<nb;q++){
+    for(let tr=0;tr<10;tr++){
+      const i0=(((Math.round(n*(q+.5)/nb+(rn()-.5)*n*.05))%n)+n)%n;
+      if(i0-halfW<n*.04||i0+halfW>n*.96)continue;
+      let eo=0;for(let d=-halfW;d<=halfW;d++)eo+=env[(i0+d+n)%n];if(eo/(2*halfW+1)<.9)continue;
+      if(bumps.some(b=>Math.min(Math.abs(b.i0-i0),n-Math.abs(b.i0-i0))<halfW*2.4))continue;
+      let best=null;
+      for(const sg of[1,-1]){let mn=1e9;for(const d of[300,600,900,1200]){const px=c[i0].x+nrm[i0].x*sg*d,py=c[i0].y+nrm[i0].y*sg*d;
+        for(let j=0;j<n;j+=2){const di=Math.min(Math.abs(j-i0),n-Math.abs(j-i0));if(di<halfW*1.2)continue;const dd=Math.hypot(c[j].x-px,c[j].y-py);if(dd<mn)mn=dd;}}
+        if(!best||mn>best.mn)best={sg,mn};}
+      if(best.mn<600)continue;
+      bumps.push({i0,sg:best.sg});break;
+    }
+  }
+  const base2=[];
+  const w=c.map((p,i)=>{
+    const s=i/n;let bsum=0,bsup=0;
+    for(const b of bumps){let d=((i-b.i0)%n+n)%n;if(d>n/2)d-=n;if(Math.abs(d)<halfW){const gg=Math.cos(Math.PI*d/(2*halfW))**2;bsum+=b.sg*Hb*gg;bsup=Math.max(bsup,gg);}}
+    const wob=env[i]*(260*Math.sin(2*Math.PI*n1*s+ph)+clamp(.5+.9*Math.sin(2*Math.PI*ns*s+ph*2),0,1)*85*Math.sin(2*Math.PI*n2*s))*(1-.9*bsup);
+    base2.push({x:p.x+nrm[i].x*wob,y:p.y+nrm[i].y*wob});
+    const o=wob+bsum;return{x:p.x+nrm[i].x*o,y:p.y+nrm[i].y*o};});
   const pts=resample(chaikin(w,1),14);
   const main=pathArrays(pts,false);
-  const sc=findShortcuts(main).map(s=>{
-    const q=resampleOpen(s.bz.length>0?(()=>{ // refine bezier by sampling finer
-        const p0=s.bz[0],p3=s.bz[s.bz.length-1];return s.bz;})():s.bz,14);
-    const arr=pathArrays(q,true);arr.A=s.A;arr.B=s.B;arr.span=s.span;arr.width=Math.round(def.width*.6);arr.save=s.save;return arr;});
+  const nearest=p=>{let bi=0,bd=1e18;for(let j=0;j<main.N;j++){const dd=(main.pts[j].x-p.x)**2+(main.pts[j].y-p.y)**2;if(dd<bd){bd=dd;bi=j;}}return bi;};
+  const sc=[];
+  for(const b of bumps){
+    const poly=[];for(let d=-halfW;d<=halfW;d++)poly.push(base2[(b.i0+d+n)%n]);
+    const q=resampleOpen(poly,14),A=nearest(poly[0]),B=nearest(poly[poly.length-1]);
+    if(B<=A+20)continue;
+    const save=(B-A)*14-(q.length-1)*14;if(save<500)continue;
+    const arr=pathArrays(q,true);arr.A=A;arr.B=B;arr.span=B-A;arr.width=Math.round(def.width*.6);arr.save=save;sc.push(arr);
+  }
+  sc.sort((a,b)=>a.A-b.A);
   return{main,sc};
 }
 const star=[];for(let k=0;k<12;k++){const a=k*Math.PI/6-Math.PI/2,r=k%2?1100:1400;star.push([Math.cos(a)*r,Math.sin(a)*r]);}
@@ -291,7 +292,7 @@ function buildTrack(def){
   const G=geom(def),M=G.main,pts=M.pts,N=M.N,sc=G.sc;
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;for(const p of pts){x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y);}
   // nitro pickups: few, spread out. One bonus pickup on every shortcut.
-  const R=rng(def.seed),pick=[],cnt=Math.max(4,Math.round(N*14/6500));
+  const R=rng(def.seed),pick=[],cnt=Math.max(8,Math.round(N*14/3500));
   for(let k=0;k<cnt;k++){const i=Math.floor(N*(k+.5)/cnt),o=(R()-.5)*2*(def.width*.32);pick.push({x:pts[i].x+M.nx[i]*o,y:pts[i].y+M.ny[i]*o,idx:i,off:o,main:1});}
   for(const S of sc){const i=S.N>>1;pick.push({x:S.pts[i].x,y:S.pts[i].y,idx:(S.A+(S.span>>1))%N,off:0,main:0});}
   // scenery along the roads
@@ -306,8 +307,7 @@ function buildTrack(def){
   const mw=300,mh=200,ms=Math.min((mw-24)/(x1-x0),(mh-24)/(y1-y0)),mox=(mw-(x1-x0)*ms)/2-x0*ms,moy=(mh-(y1-y0)*ms)/2-y0*ms;
   const mc=document.createElement('canvas');mc.width=mw;mc.height=mh;const mg=mc.getContext('2d');
   mg.lineJoin='round';mg.strokeStyle='#cfd6e2';mg.lineWidth=7;mg.beginPath();pts.forEach((p,i)=>{const X=p.x*ms+mox,Y=p.y*ms+moy;i?mg.lineTo(X,Y):mg.moveTo(X,Y);});mg.closePath();mg.stroke();
-  mg.strokeStyle='#ffb347';mg.lineWidth=4;for(const S of sc){mg.beginPath();S.pts.forEach((p,i)=>{const X=p.x*ms+mox,Y=p.y*ms+moy;i?mg.lineTo(X,Y):mg.moveTo(X,Y);});mg.stroke();}
-  return{def,name:def.name,blurb:def.blurb,width:def.width,theme:def.th,pts,N,ang:M.ang,nx:M.nx,ny:M.ny,curv:M.curv,sc,pick,decor,mc,ms,mox,moy};
+  return{def,name:def.name,blurb:def.blurb,width:def.width,theme:def.th,pts,N,ang:M.ang,nx:M.nx,ny:M.ny,curv:M.curv,rad:M.rad,sc,pick,decor,mc,ms,mox,moy};
 }
 const TRACKS=DEFS.map(buildTrack);
 
@@ -439,7 +439,7 @@ function hostStart(){
 function mkCar(id,name,d,x,y,a,idx,lap,prog,extra){
   return Object.assign({id,name,d,human:false,police:false,gone:false,x,y,a,vx:0,vy:0,speed:0,idx,lap,prog,sc:null,si:0,nitro:0,boost:false,finished:false,ft:null,
     tx:x,ty:y,ta:a,ts:0,tt:0,tb:false,got:false,bustUntil:0,immune:0,ctrl:'remote',route:null,routeFor:null,
-    ai:{skill:.84+Math.random()*.16,look:.9+Math.random()*.3,off:(Math.random()-.5)*110,ph:Math.random()*6.28,aggr:Math.random()<.35,scp:.3+Math.random()*.6,gt:(Math.random()-.4)*6000}},extra||{});
+    ai:{skill:.84+Math.random()*.16,look:.9+Math.random()*.3,off:(Math.random()-.5)*110,ph:Math.random()*6.28,aggr:Math.random()<.35,scp:.5+Math.random()*.5,gt:(Math.random()-.45)*7000}},extra||{});
 }
 function onStart(pl){
   if(game.active||!pl||!pl.roster)return;
@@ -498,7 +498,7 @@ $('backBtn').onclick=()=>toLobby(true);
 function placePolice(c,sp){
   const T=game.track,N=T.N,idx=((Math.round(sp)%N)+N)%N,off=(Math.random()<.5?-1:1)*(T.width/2-40);
   c.x=T.pts[idx].x+T.nx[idx]*off;c.y=T.pts[idx].y+T.ny[idx]*off;c.a=T.ang[idx]+Math.PI;c.vx=c.vy=0;c.speed=0;
-  c.pst='park';c.det=900+Math.random()*500;c.sp=sp;c.gone=false;c.lose=0;c.pmul=1;c.tx=c.x;c.ty=c.y;c.ta=c.a;
+  c.pst='park';c.det=600+Math.random()*300;c.sp=sp;c.gone=false;c.lose=0;c.pmul=1;c.tx=c.x;c.ty=c.y;c.ta=c.a;
 }
 function retirePolice(c){c.pst='gone';c.goneT=4+Math.random()*3;c.gone=true;c.x=0;c.y=1e6;c.vx=c.vy=0;c.speed=0;}
 function spawnPolice(c){
@@ -516,16 +516,17 @@ function policeInput(c,dt){
   for(const o of game.cars){if(o.police||!o.human||o.finished)continue;minProg=Math.min(minProg,o.prog);const d=Math.hypot(o.x-c.x,o.y-c.y);if(d<hd){hd=d;h=o;}}
   if(c.pst==='park'){
     c.vx=c.vy=0;
-    if(h&&hd<c.det&&game.now>game.goAt){c.pst='chase';c.lose=0;}
+    if(h&&hd<c.det&&game.now>game.goAt){c.pst='chase';c.lose=0;c.wait=.7;}
     else if(minProg<1e8&&minProg>c.sp+260){retirePolice(c);c.goneT=1;}
     return stop;
   }
   if(!h||hd>2600){c.lose+=dt;if(c.lose>5){retirePolice(c);return stop;}}else c.lose=0;
   if(!h)return stop;
-  const tx=h.x+Math.cos(h.a)*h.speed*.45,ty=h.y+Math.sin(h.a)*h.speed*.45;
+  if(c.wait>0){c.wait-=dt;return stop;}
+  const tx=h.x,ty=h.y;
   const d=angd(Math.atan2(ty-c.y,tx-c.x),c.a),fwd=c.vx*Math.cos(c.a)+c.vy*Math.sin(c.a);
-  c.pmul=hd>500?1.12:1;
-  return{steer:clamp(d*2.8,-1,1),gas:true,brake:Math.abs(d)>1.3&&fwd>130,nitro:false};
+  c.pmul=hd>900?1.04:.93;
+  return{steer:clamp(d*2.2,-1,1),gas:true,brake:Math.abs(d)>1.3&&fwd>130,nitro:false};
 }
 function bust(c,p){
   c.bustUntil=game.now+1800;c.immune=game.now+1800+9000;beep(300,.4,.08);
@@ -551,18 +552,18 @@ function aiInput(c){
   const T=game.track,N=T.N,sc=c.sc,now=game.now;
   const fwd=c.vx*Math.cos(c.a)+c.vy*Math.sin(c.a);
   const L=Math.floor(7+Math.abs(fwd)/16*c.ai.look);
-  let off=c.ai.off+Math.sin(now/1500+c.ai.ph)*18,tx,ty,curv;
+  let off=c.ai.off+Math.sin(now/1500+c.ai.ph)*18,tx,ty,rd;
   if(sc){
-    const ti=Math.min(sc.N-1,c.si+L);tx=sc.pts[ti].x+sc.nx[ti]*off*.3;ty=sc.pts[ti].y+sc.ny[ti]*off*.3;curv=sc.curv[Math.min(sc.N-1,c.si+10)];
+    const ti=Math.min(sc.N-1,c.si+L);tx=sc.pts[ti].x+sc.nx[ti]*off*.3;ty=sc.pts[ti].y+sc.ny[ti]*off*.3;rd=sc.rad[Math.min(sc.N-1,c.si+4)];
   }else{
-    let useS=null,k=0;
-    for(const S of T.sc){const kk=(S.A-c.idx+N)%N;
+    let useS=null,k=0,past=false;
+    for(const S of T.sc){const kk=(S.A-c.idx+N)%N,k2=(c.idx-S.A+N)%N;
       if(kk>0&&kk<140){if(c.routeFor!==S){c.routeFor=S;c.route=Math.random()<c.ai.scp?S:null;}if(c.route===S){useS=S;k=kk;}}
-      else if(c.routeFor===S){c.routeFor=null;c.route=null;}}
-    if(useS&&k<L+40){const ti=Math.min(useS.N-1,Math.max(1,L-k+10));tx=useS.pts[ti].x;ty=useS.pts[ti].y;curv=useS.curv[ti>>1];}
+      else if(c.routeFor===S){if(k2<=70&&c.route===S){useS=S;past=true;}else{c.routeFor=null;c.route=null;}}}
+    if(useS&&(past||k<L+40)){let ti;if(past)ti=Math.min(useS.N-1,nearestSc(useS,c,0,90).i+L);else ti=Math.min(useS.N-1,Math.max(1,L-k+10));tx=useS.pts[ti].x;ty=useS.pts[ti].y;rd=useS.rad[Math.min(useS.N-1,ti+2)];}
     else{
       for(const p of game.pick){if(!p.main)continue;const dk=(p.idx-c.idx+N)%N;if(dk>2&&dk<45){const tk=p.taken[c.id];if(!(tk&&now-tk<9000)){off=p.off;break;}}}
-      const ti=(c.idx+L)%N;tx=T.pts[ti].x+T.nx[ti]*off;ty=T.pts[ti].y+T.ny[ti]*off;curv=T.curv[(c.idx+10)%N];
+      const ti=(c.idx+L)%N;tx=T.pts[ti].x+T.nx[ti]*off;ty=T.pts[ti].y+T.ny[ti]*off;rd=T.rad[(c.idx+4)%N];
     }
   }
   // other cars: dodge, or ram when aggressive
@@ -575,10 +576,10 @@ function aiInput(c){
   const d=angd(Math.atan2(ty-c.y,tx-c.x),c.a);
   let sk=c.ai.skill*(1+.04*Math.sin(now/7000+c.ai.ph*3));const gap=(c.prog-game.refProg)*14;
   const err=gap-(c.ai.gt+Math.sin(now/22000+c.ai.ph)*1500);
-  if(err>0)sk*=1-clamp(err/7000,0,.25);else sk=Math.min(1.02,sk+clamp(-err/7000,0,.15));
-  const vt=MAXV*(1-clamp(curv*.75,0,.6))*sk;
-  const slowBehind=near&&!ram&&nd<60&&fwd>vt*.7;
-  return{steer:clamp(d*2.4+bias,-1,1),gas:fwd<vt,brake:fwd>vt+70||slowBehind,nitro:c.nitro>=30&&curv<.25&&Math.abs(d)<.25};
+  if(err>0)sk*=1-clamp(err/3500,0,.55);else sk=Math.min(Math.min(1,c.ai.skill+.08),sk+clamp(-err/3500,0,.2));
+  const vt=Math.min(MAXV,.92*2.7*rd/(1+.0027*rd))*sk;
+  const slowBehind=near&&!ram&&nd<45&&fwd>vt*.85;
+  return{steer:clamp(d*2.4+bias,-1,1),gas:fwd<vt,brake:fwd>vt+70||slowBehind,nitro:c.nitro>=30&&rd>1000&&Math.abs(d)<.25};
 }
 
 /* ---------- physics ---------- */
@@ -601,7 +602,7 @@ function locate(c){
     const k=((c.idx-S.A)+N)%N;
     if(k<=70||k>=N-20){
       const q=nearestSc(S,c,0,90);
-      if(q.i>=12&&q.d<S.width/2+8&&q.d<m.d-25){c.sc=S;c.si=q.i;c.idx=(S.A+Math.round(q.i/(S.N-1)*S.span))%N;return{d:q.d,w:S.width,dirt:true};}
+      if(q.i>=6&&q.d<S.width/2+8&&q.d<m.d-12){c.sc=S;c.si=q.i;c.idx=(S.A+Math.round(q.i/(S.N-1)*S.span))%N;return{d:q.d,w:S.width,dirt:true};}
     }}
   return{d:m.d,w:T.width};
 }
@@ -617,7 +618,7 @@ function stepCar(c,inp,dt,racing){
   }
   if(c.bustUntil>now)inp={steer:0,gas:false,brake:true,nitro:false};
   const boost=!c.police&&racing&&inp.nitro&&c.nitro>0;c.boost=boost;if(boost)c.nitro=Math.max(0,c.nitro-NITRO_DRAIN*dt);
-  const base=c.police?MAXV*c.pmul:(on?MAXV:MAXV*.42)*(dirt?.9:1);
+  const base=c.police?MAXV*c.pmul:(on?MAXV:MAXV*.42);
   const maxv=base*(boost?1.5:1);
   if(racing){
     if(inp.gas){if(fwd<maxv)fwd=Math.min(maxv,fwd+ACC*(boost?2.2:1)*dt);}
@@ -627,7 +628,7 @@ function stepCar(c,inp,dt,racing){
   }else{fwd=0;lat=0;}
   lat*=Math.exp(-GRIP*dt);
   const f=Math.min(1,Math.abs(fwd)/90);
-  c.a+=inp.steer*(TURN-.9*Math.min(1,Math.abs(fwd)/MAXV))*f*dt*(fwd<0?-1:1);
+  c.a+=inp.steer*((c.police?TURN*.7:TURN)-.9*Math.min(1,Math.abs(fwd)/MAXV))*f*dt*(fwd<0?-1:1);
   ca=Math.cos(c.a);sa=Math.sin(c.a);
   c.vx=fwd*ca-lat*sa;c.vy=fwd*sa+lat*ca;c.speed=fwd;
   c.x+=c.vx*dt;c.y+=c.vy*dt;
@@ -641,7 +642,7 @@ function stepCar(c,inp,dt,racing){
       const k=Math.exp(-(pen/36)*10*dt);c.vx*=k;c.vy*=k;
       if(c===game.me&&pen>12)beep(140,.05,.05);
     }
-    if(o.police&&c===game.me&&!c.finished&&racing&&now>c.immune&&d<42)bust(c,o);
+    if(o.police&&c===game.me&&!c.finished&&racing&&now>c.immune&&d<34)bust(c,o);
   }
   // nitro pickups
   for(const p of game.pick){const tk=p.taken[c.id];if(tk&&now-tk<8000)continue;if(Math.hypot(c.x-p.x,c.y-p.y)<42){p.taken[c.id]=now;c.nitro=Math.min(100,c.nitro+NITRO_GAIN);if(c===game.me)beep(880,.08,.05);}}
@@ -787,19 +788,11 @@ function setup3D(){
   const tc=document.createElement('canvas');tc.width=tc.height=128;const tx=tc.getContext('2d');tx.fillStyle=th.grass;tx.fillRect(0,0,128,128);tx.fillStyle=th.grass2;tx.fillRect(0,0,64,64);tx.fillRect(64,64,64,64);
   const tex=new THREE.CanvasTexture(tc);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(400,400);tex.anisotropy=4;
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(100000,100000),new THREE.MeshBasicMaterial({map:tex}));ground.rotation.x=-Math.PI/2;scene.add(ground);
-  // shortcut dirt roads (under the main road so they fork off it)
-  for(const S of T.sc){
-    scene.add(ribbon(S,S.width/2+9,.9,'#3a2a18',null,null,0,true));
-    scene.add(ribbon(S,S.width/2,1.0,'#9a7447',null,null,0,true));
-    const side=Math.sign((S.pts[60].x-T.pts[S.A].x)*T.nx[S.A]+(S.pts[60].y-T.pts[S.A].y)*T.ny[S.A])||1;
-    const gi=(S.A-28+T.N)%T.N,gp=gantry(T,gi,T.width,'#ffb300');
-    const sg=new THREE.Mesh(new THREE.PlaneGeometry(T.width*.9,40),new THREE.MeshBasicMaterial({map:labelTexture(side>0?'SHORTCUT ➜':'⬅ SHORTCUT','#ffb300','#1b1b1b')}));
-    sg.rotation.y=-Math.PI/2;sg.position.set(-6.5,82,0);gp.add(sg);scene.add(gp);
-  }
   scene.add(ribbon(T,T.width/2+30,.4,'#000000'));
   scene.add(ribbon(T,T.width/2+17,.8,th.ka,th.kb,null,3));
   scene.add(ribbon(T,T.width/2,1.2,th.road));
   scene.add(ribbon(T,2,1.6,th.line,null,i=>i%4>=2));
+  for(const S of T.sc)scene.add(ribbon(S,S.width/2,1.3,th.road,null,null,0,true));
   // start line + gantry
   const sg=gantry(T,0,T.width,th.ka);
   const cc=document.createElement('canvas');cc.width=20;cc.height=100;const cx2=cc.getContext('2d');for(let r=0;r<10;r++)for(let c=0;c<2;c++){cx2.fillStyle=(r+c)&1?'#fff':'#111';cx2.fillRect(c*10,r*10,10,10);}
