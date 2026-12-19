@@ -42,7 +42,8 @@ h3{margin:0 0 10px;font-size:16px}
 .code{font-size:40px;font-weight:900;letter-spacing:8px;line-height:1;color:var(--hot)}
 .cols{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 @media (max-width:640px) and (orientation:portrait){.cols{grid-template-columns:1fr}}
-.prow{display:flex;align-items:center;gap:10px;padding:4px 8px;border-radius:10px;background:#0f141c;margin-bottom:6px;min-height:50px}
+.prow{display:flex;align-items:center;gap:10px;padding:3px 8px;border-radius:10px;background:#0f141c;margin-bottom:5px;min-height:44px}
+.prow canvas{height:38px;width:auto}
 .prow.empty{opacity:.45}
 .prow span{flex:1;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tag{font-size:11px;padding:2px 7px;border-radius:99px;background:#262f3f;color:var(--mut)}
@@ -53,7 +54,8 @@ h3{margin:0 0 10px;font-size:16px}
 .tk b{display:block;font-size:13px;margin-top:4px}
 .tk small{color:var(--mut);font-size:11px}
 .tk.sel{border-color:var(--hot)}
-.locked .tk,.locked .stepper{pointer-events:none;opacity:.85}
+.locked .tk,.locked .stepper,.locked .sw{pointer-events:none;opacity:.85}
+.sw{display:flex;align-items:center;gap:10px;margin:14px 0 4px;cursor:pointer;line-height:1.25}.sw input{width:22px;height:22px;accent-color:var(--hot);flex:none}
 .stepper{display:flex;align-items:center;gap:14px}
 .stepper button{width:42px;height:42px;border-radius:10px;border:0;background:#262f3f;font-size:22px;font-weight:800}
 .stepper b{font-size:26px;min-width:34px;text-align:center}
@@ -73,6 +75,7 @@ h3{margin:0 0 10px;font-size:16px}
 #fx{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .2s;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 50%,rgba(41,224,255,.42) 100%)}
 #hud.boost #fx{opacity:1}
 #hud.boost #spd{color:#7df0ff}
+#note{position:absolute;left:0;right:0;top:46%;text-align:center;font-weight:900;font-size:26px;line-height:1.25;white-space:pre-line;text-shadow:0 2px 8px #000;display:none;color:#ffe066}
 #warn{position:absolute;left:50%;top:max(8px,env(safe-area-inset-top));transform:translateX(-50%);font-weight:900;color:#ff5a5a;text-shadow:0 2px 6px #000;font-size:20px;display:none}
 #nw{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);width:min(280px,36vw);height:14px;background:#0009;border-radius:99px;overflow:hidden;border:1px solid #fff3}
 #nb{height:100%;width:0;background:linear-gradient(90deg,#1b8cff,var(--nitro));transition:width .1s}
@@ -107,7 +110,7 @@ h3{margin:0 0 10px;font-size:16px}
 <div id="home" class="screen on">
   <div class="card hero">
     <h1>Loop <b>Rush</b></h1>
-    <div class="mut">Long laps, hidden shortcuts, ramps, nitro and police. Race up to 5 friends plus CPU drivers (9 cars on every grid).</div>
+    <div class="mut">Long laps, hidden shortcuts, ramps, nitro and police. Race up to 9 friends. CPU drivers fill any empty spots (9 cars on every grid).</div>
     <input id="nameIn" maxlength="12" placeholder="Your name" autocomplete="off">
     <button id="createBtn" class="btn big">Create room</button>
     <div class="or">or join a friend's room</div>
@@ -124,7 +127,7 @@ h3{margin:0 0 10px;font-size:16px}
     </div>
     <div class="cols">
       <section class="card"><h3>Drivers <span id="pcount" class="mut"></span></h3><div id="plist"></div><div class="mut">Empty seats are filled by CPU drivers, so the grid always has 9 cars. Every car has identical stats. Watch out for the police!</div></section>
-      <section class="card" id="setup"><h3>Track</h3><div id="tgrid"></div><h3>Loops <span class="mut">(one lap is about 3–4 minutes)</span></h3><div class="stepper"><button id="lm">−</button><b id="lv">1</b><button id="lp">+</button></div><button id="startBtn" class="btn big">Start race</button><p id="hostmsg" class="mut" style="margin:8px 0 0"></p></section>
+      <section class="card" id="setup"><h3>Track</h3><div id="tgrid"></div><h3>Loops <span class="mut">(one lap is about 3–4 minutes)</span></h3><div class="stepper"><button id="lm">−</button><b id="lv">1</b><button id="lp">+</button></div><label class="sw"><input type="checkbox" id="divT" checked><span><b>Diversions</b> <span class="mut">road hazards, ramps and police. Turn off for a clean race.</span></span></label><button id="startBtn" class="btn big">Start race</button><p id="hostmsg" class="mut" style="margin:8px 0 0"></p></section>
     </div>
   </div>
 </div>
@@ -134,7 +137,7 @@ h3{margin:0 0 10px;font-size:16px}
   <div id="hud"><div id="fx"></div>
     <div id="pos">1<small>/9</small></div><div id="lap"></div><div id="board"></div>
     <canvas id="mini" width="300" height="200"></canvas>
-    <div id="warn">🚨 POLICE!</div>
+    <div id="note"></div><div id="warn">🚨 POLICE!</div>
     <button id="fsBtn">⛶</button>
     <div id="spd">0 <small>km/h</small></div>
     <div id="nw"><div id="nb"></div></div>
@@ -159,7 +162,7 @@ const CFG=window.GAME_CONFIG||{};
 const $=id=>document.getElementById(id);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const angd=(a,b)=>{let d=a-b;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;return d;};
-const MAXP=5,GRID=9,SEND_HZ=CFG.SEND_HZ||12;
+const MAXP=9,GRID=9,SEND_HZ=CFG.SEND_HZ||12;
 // identical for every car
 const MAXV=330,ACC=230,BRK=420,GRIP=6.5,TURN=2.7,NITRO_DRAIN=27,NITRO_GAIN=45,GRAV=360,RL=95,RW=104,RH=30;
 const coarse=matchMedia('(pointer:coarse)').matches;
@@ -311,6 +314,27 @@ function buildTrack(def){
       ramps.push({idx,off,x:pts[idx].x+M.nx[idx]*off,y:pts[idx].y+M.ny[idx]*off,a:M.ang[idx],k:q%2});break;
     }
   }
+  // road hazards: dodge them or lose speed
+  const RH2=rng(def.seed*17+9),hzc=[],haz=[],nh=18;
+  for(let q=0;q<nh;q++){
+    for(let tr=0;tr<8;tr++){
+      const idx=Math.floor(N*(q+.2+RH2()*.6)/nh);
+      if(idx<90||idx>N-70)continue;
+      if(sc.some(S=>idx>S.A-60&&idx<S.B+40))continue;
+      if(ramps.some(r=>Math.abs(r.idx-idx)<45))continue;
+      if(hzc.some(h=>Math.abs(h.idx-idx)<35))continue;
+      if(pick.some(p=>p.main&&Math.abs(p.idx-idx)<15))continue;
+      const k=Math.floor(RH2()*4),half=[40,60,60,50][k],side=RH2()<.5?-1:1,lim=def.width/2-15-half;
+      const off=side*Math.max(0,lim)*(.5+.5*RH2());
+      hzc.push({idx,off,half,k});
+      const add=(o,kk,r,slow)=>haz.push({x:pts[idx].x+M.nx[idx]*o,y:pts[idx].y+M.ny[idx]*o,k:kk,r,slow});
+      if(k===0){for(const d of[-28,0,28])add(off+d,0,10,.5);}
+      else if(k===1){for(const d of[-45,-15,15,45])add(off+d,1,7,.78);}
+      else if(k===2)add(off,2,62,1);
+      else{for(const d of[-30,0,30])add(off+d,3,18,.35);}
+      break;
+    }
+  }
   // scenery along the roads
   const decor=[];let tries=0;
   while(decor.length<760&&tries++<4000){
@@ -323,14 +347,14 @@ function buildTrack(def){
   const mw=300,mh=200,ms=Math.min((mw-24)/(x1-x0),(mh-24)/(y1-y0)),mox=(mw-(x1-x0)*ms)/2-x0*ms,moy=(mh-(y1-y0)*ms)/2-y0*ms;
   const mc=document.createElement('canvas');mc.width=mw;mc.height=mh;const mg=mc.getContext('2d');
   mg.lineJoin='round';mg.strokeStyle='#cfd6e2';mg.lineWidth=7;mg.beginPath();pts.forEach((p,i)=>{const X=p.x*ms+mox,Y=p.y*ms+moy;i?mg.lineTo(X,Y):mg.moveTo(X,Y);});mg.closePath();mg.stroke();
-  return{def,name:def.name,blurb:def.blurb,width:def.width,theme:def.th,pts,N,ang:M.ang,nx:M.nx,ny:M.ny,curv:M.curv,rad:M.rad,sc,pick,ramps,decor,mc,ms,mox,moy};
+  return{def,name:def.name,blurb:def.blurb,width:def.width,theme:def.th,pts,N,ang:M.ang,nx:M.nx,ny:M.ny,curv:M.curv,rad:M.rad,sc,pick,ramps,haz,hzc,decor,mc,ms,mox,moy};
 }
 const TRACKS=DEFS.map(buildTrack);
 
 /* ---------- state ---------- */
 const myId=Math.random().toString(36).slice(2,10);
 let myName='';try{myName=localStorage.getItem('lr_name')||'';}catch(e){}
-const room={code:null,ch:null,me:{joinedAt:0},players:[],cfg:{track:0,loops:1},st:'lobby',isHost:false};
+const room={code:null,ch:null,me:{joinedAt:0},players:[],cfg:{track:0,loops:1,div:true},st:'lobby',isHost:false};
 let sb=null;
 let game={active:false};
 const cv=$('cv'),mini=$('mini'),mg=mini.getContext('2d');
@@ -389,11 +413,11 @@ function enterRoom(code,create){
     const others=Object.values(ch.presenceState()).map(a=>a[0]).filter(m=>m&&m.id!==myId);
     if(create&&others.length)return enterRoom(newCode(),true);
     if(!create&&!others.length)return fail('Room not found. Check the code.');
-    if(others.length>=MAXP)return fail('This room is full (5 players).');
+    if(others.length>=MAXP)return fail('This room is full (9 players).');
     const host=others.slice().sort(cmp)[0];
     if(host&&host.st==='race')return fail('A race is already running. Try again when it ends.');
     room.me.joinedAt=Math.max(Date.now(),...others.map(o=>o.joinedAt+1));
-    room.cfg=host?host.cfg:{track:0,loops:1};room.st='lobby';
+    room.cfg=host?host.cfg:{track:0,loops:1,div:true};room.st='lobby';
     ch.track(meta());
     room.players=[...others,meta()].sort(cmp);room.isHost=room.players[0].id===myId;
     show('lobby');renderLobby();
@@ -424,6 +448,7 @@ TRACKS.forEach((T,i)=>{const d=document.createElement('div');d.className='tk';co
   d.onclick=()=>{if(!room.isHost)return;room.cfg.track=i;publish();renderLobby();};tg.appendChild(d);});
 $('lm').onclick=()=>{if(room.isHost){room.cfg.loops=Math.max(1,room.cfg.loops-1);publish();renderLobby();}};
 $('lp').onclick=()=>{if(room.isHost){room.cfg.loops=Math.min(5,room.cfg.loops+1);publish();renderLobby();}};
+$('divT').onchange=()=>{if(!room.isHost){renderLobby();return;}room.cfg.div=$('divT').checked;publish();renderLobby();};
 $('startBtn').onclick=()=>{goFull();hostStart();};
 function renderLobby(){
   $('rcode').textContent=room.code||'----';
@@ -435,7 +460,7 @@ function renderLobby(){
     if(p){carPreview(c,i);if(i===0)row.insertAdjacentHTML('beforeend','<em class="tag host" style="font-style:normal">Host</em>');if(p.id===myId)row.insertAdjacentHTML('beforeend','<em class="tag" style="font-style:normal">You</em>');}
     box.appendChild(row);}
   [...tg.children].forEach((d,i)=>d.classList.toggle('sel',i===room.cfg.track));
-  $('lv').textContent=room.cfg.loops;
+  $('lv').textContent=room.cfg.loops;$('divT').checked=room.cfg.div!==false;
   $('setup').classList.toggle('locked',!room.isHost);
   $('startBtn').style.display=room.isHost?'':'none';
   $('hostmsg').textContent=room.isHost?'You are the host. Pick a track and loops, then start.':'Waiting for the host to start the race…';
@@ -445,7 +470,7 @@ function hostStart(){
   const roster=room.players.map((p,i)=>({id:p.id,name:p.name,d:i,ai:0}));
   for(let i=roster.length;i<GRID;i++)roster.push({id:'ai'+i,name:'CPU '+AINAMES[i],d:i,ai:1});
   for(let i=roster.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[roster[i],roster[j]]=[roster[j],roster[i]];}
-  const payload={roster,track:room.cfg.track,loops:room.cfg.loops};
+  const payload={roster,track:room.cfg.track,loops:room.cfg.loops,div:room.cfg.div!==false};
   room.st='race';publish();
   room.ch.send({type:'broadcast',event:'start',payload});
   onStart(payload);
@@ -455,7 +480,7 @@ function hostStart(){
 function mkCar(id,name,d,x,y,a,idx,lap,prog,extra){
   return Object.assign({id,name,d,human:false,police:false,gone:false,x,y,a,vx:0,vy:0,speed:0,idx,lap,prog,sc:null,si:0,nitro:0,boost:false,finished:false,ft:null,
     tx:x,ty:y,ta:a,ts:0,tt:0,tb:false,got:false,bustUntil:0,immune:0,ctrl:'remote',route:null,routeFor:null,z:0,vz:0,air:false,pitch:0,roll:0,tz:0,nf:0,kind:0,airT:0,airDur:1,
-    ai:{skill:.84+Math.random()*.16,look:.9+Math.random()*.3,off:(Math.random()-.5)*110,ph:Math.random()*6.28,aggr:Math.random()<.35,scp:.5+Math.random()*.5,gt:(Math.random()-.45)*7000,jump:Math.random()<.5}},extra||{});
+    ai:{skill:.84+Math.random()*.16,look:.9+Math.random()*.3,off:(Math.random()-.5)*110,ph:Math.random()*6.28,aggr:Math.random()<.35,scp:.5+Math.random()*.5,gt:(Math.random()-.45)*7000,jump:Math.random()<.5,clean:Math.random()<.8}},extra||{});
 }
 function onStart(pl){
   if(game.active||!pl||!pl.roster)return;
@@ -469,14 +494,15 @@ function onStart(pl){
     c.ctrl=r.id===myId?'me':(r.ai?(room.isHost?'ai':'remote'):'remote');
     cars.push(c);
   });
-  for(let p=0;p<2;p++){const c=mkCar('pol'+p,'POLICE',99,0,1e6,0,0,0,0,{police:true,gone:true,pst:'gone',goneT:.01,pmul:1,pi:p});c.ctrl=room.isHost?'ai':'remote';cars.push(c);}
+  const div=pl.div!==false;
+  for(let p=0;p<(div?2:0);p++){const c=mkCar('pol'+p,'POLICE',99,0,1e6,0,0,0,0,{police:true,gone:true,pst:'gone',goneT:.01,pmul:1,pi:p});c.ctrl=room.isHost?'ai':'remote';cars.push(c);}
   const me=cars.find(c=>c.ctrl==='me');
   if(!me)return;
   const now=performance.now();
-  game={active:true,track:T,loops:pl.loops,cars,byId:Object.fromEntries(cars.map(c=>[c.id,c])),me,goAt:now+3000,now,sendT:0,boardT:0,over:false,lastCount:4,refProg:0,leadProg:0,bz:0,prevBoost:false,ramps:T.ramps,
+  game={active:true,track:T,loops:pl.loops,cars,byId:Object.fromEntries(cars.map(c=>[c.id,c])),me,goAt:now+3000,now,sendT:0,boardT:0,over:false,lastCount:4,refProg:0,leadProg:0,bz:0,prevBoost:false,lastLap:-1,note:'',noteT:0,div,ramps:div?T.ramps:[],haz:div?T.haz:[],hzc:div?T.hzc:[],
     pick:T.pick.map(p=>({x:p.x,y:p.y,idx:p.idx,off:p.off,main:p.main,taken:{}})),done:false};
   reassign();
-  if(room.isHost){const pc=cars.filter(c=>c.police);placePolice(pc[0],N*.07);placePolice(pc[1],N*.2);}
+  if(room.isHost){const pc=cars.filter(c=>c.police);if(pc[0])placePolice(pc[0],N*.07);if(pc[1])placePolice(pc[1],N*.2);}
   $('results').classList.remove('on');$('banner').textContent='';
   setup3D();show('game');resize();last=now;requestAnimationFrame(loop);
 }
@@ -581,6 +607,7 @@ function aiInput(c){
     else{
       for(const p of game.pick){if(!p.main)continue;const dk=(p.idx-c.idx+N)%N;if(dk>2&&dk<45){const tk=p.taken[c.id];if(!(tk&&now-tk<9000)){off=p.off;break;}}}
       for(const r of game.ramps){const dk=(r.idx-c.idx+N)%N;if(dk>2&&dk<42){const lim=T.width/2-38;off=c.ai.jump?r.off:clamp(r.off>0?r.off-100:r.off+100,-lim,lim);break;}}
+      if(c.ai.clean)for(const h of game.hzc){const dk=(h.idx-c.idx+N)%N;if(dk>2&&dk<36){const lim=T.width/2-38;off=clamp(h.off>0?h.off-h.half-42:h.off+h.half+42,-lim,lim);break;}}
       const ti=(c.idx+L)%N;tx=T.pts[ti].x+T.nx[ti]*off;ty=T.pts[ti].y+T.ny[ti]*off;rd=T.rad[(c.idx+4)%N];
     }
   }
@@ -590,12 +617,12 @@ function aiInput(c){
     if(ahead<5||ahead>(c.ai.aggr?200:130))continue;const side=-dx*sa+dy*ca;if(Math.abs(side)>(c.ai.aggr?70:46))continue;
     if(ahead<nd){nd=ahead;near=o;side0=side;}}
   let bias=0,ram=false;
-  if(near){if(c.ai.aggr&&!near.police){tx=near.x;ty=near.y;ram=true;}else{bias=(side0>0?-1:1)*.8*(1-nd/130);}}
+  if(near){const still=Math.abs(near.speed||0)<40;if(c.ai.aggr&&!near.police&&!still){tx=near.x;ty=near.y;ram=true;}else{bias=(side0>=0?-1:1)*(still?1.3:.8)*(1-nd/130);}}
   const d=angd(Math.atan2(ty-c.y,tx-c.x),c.a);
-  let sk=c.ai.skill*(1+.04*Math.sin(now/7000+c.ai.ph*3));const gap=(c.prog-game.refProg)*14;
-  const err=gap-(c.ai.gt+Math.sin(now/22000+c.ai.ph)*1500);
-  if(err>0)sk*=1-clamp(err/3500,0,.55);else sk=Math.min(Math.min(1,c.ai.skill+.08),sk+clamp(-err/3500,0,.2));
-  const vt=Math.min(MAXV,.92*2.7*rd/(1+.0027*rd))*sk;
+  let sk=c.ai.skill*(1+.04*Math.sin(now/7000+c.ai.ph*3));
+  if(game.refActive){const gap=(c.prog-game.refProg)*14,err=gap-(c.ai.gt+Math.sin(now/22000+c.ai.ph)*1500);
+    if(err>0)sk*=1-clamp(err/3500,0,.55);else sk=Math.min(Math.min(1,c.ai.skill+.08),sk+clamp(-err/3500,0,.2));}
+  const vt=Math.min(MAXV*(1+.05*Math.min(5,Math.max(0,c.lap))),.92*2.7*rd/(1+.0027*rd))*sk;
   const slowBehind=near&&!ram&&nd<45&&fwd>vt*.85;
   return{steer:clamp(d*2.4+bias,-1,1),gas:fwd<vt,brake:fwd>vt+70||slowBehind,nitro:c.nitro>=30&&rd>1000&&Math.abs(d)<.25};
 }
@@ -631,7 +658,22 @@ function airStep(c,dt){
   if(c.kind===0){c.pitch=-ang;c.roll=0;}else{c.roll=ang;c.pitch=0;}
   c.x+=c.vx*dt;c.y+=c.vy*dt;c.speed=c.vx*Math.cos(c.a)+c.vy*Math.sin(c.a);c.boost=false;
   if(c.z<=0&&c.vz<0){c.z=0;c.air=false;c.pitch=0;c.roll=0;c.vx*=.93;c.vy*=.93;
-    if(c.nf>0){c.nitro=Math.min(100,c.nitro+15);if(c===game.me){beep(660,.08,.06);beep(990,.12,.06);}}}
+    if(c.nf>0||c.airDur>=.5){c.nitro=100;if(c===game.me){beep(660,.08,.06);beep(990,.12,.06);note('STUNT! NITRO FULL',1400);}}}
+}
+function note(t,ms){game.note=t;game.noteT=game.now+(ms||1000);}
+function hazardCheck(c){
+  const now=game.now;let oil=false;
+  if(c.z>12)return;
+  for(const h of game.haz){
+    const dx=c.x-h.x,dy=c.y-h.y,rr=h.r+13;if(dx*dx+dy*dy>=rr*rr)continue;
+    if(h.k===2){oil=true;continue;}
+    if(now<(c.hzCd||0))continue;
+    c.hzCd=now+700;c.vx*=h.slow;c.vy*=h.slow;
+    const d=Math.hypot(dx,dy)||1;c.x+=dx/d*6;c.y+=dy/d*6;
+    if(c===game.me){beep(110,.15,.08);note('HIT! Speed lost',900);}
+    break;
+  }
+  if(oil){c.oil=now+300;if(c===game.me&&now>(game.oilNote||0)){note('OIL! Steer carefully',1200);game.oilNote=now+2500;}}
 }
 function rampCheck(c){
   let on=false;
@@ -663,15 +705,16 @@ function stepCar(c,inp,dt,racing){
   if(!c.police&&c.air){airStep(c,dt);checkFinish(c);return;}
   if(c.bustUntil>now)inp={steer:0,gas:false,brake:true,nitro:false};
   const boost=!c.police&&racing&&inp.nitro&&c.nitro>0;c.boost=boost;if(boost)c.nitro=Math.max(0,c.nitro-NITRO_DRAIN*dt);
+  const lv=c.police?0:Math.min(5,Math.max(0,c.lap)),um=1+.05*lv;
   const base=c.police?MAXV*c.pmul:(on?MAXV:MAXV*.42);
-  const maxv=base*(boost?1.5:1);
+  const maxv=base*um*(boost?1.5:1);
   if(racing){
-    if(inp.gas){if(fwd<maxv)fwd=Math.min(maxv,fwd+ACC*(boost?2.2:1)*dt);}
+    if(inp.gas){if(fwd<maxv)fwd=Math.min(maxv,fwd+ACC*(1+.08*lv)*(boost?2.2:1)*dt);}
     else fwd-=Math.sign(fwd)*Math.min(Math.abs(fwd),70*dt);
     if(inp.brake){fwd-=BRK*dt;if(fwd<-110)fwd=-110;}
     if(fwd>maxv)fwd=Math.max(maxv,fwd-420*dt);
   }else{fwd=0;lat=0;}
-  lat*=Math.exp(-GRIP*dt);
+  lat*=Math.exp(-(c.oil>now?1.2:GRIP)*dt);if(c.oil>now)fwd*=Math.exp(-1.4*dt);
   const f=Math.min(1,Math.abs(fwd)/90);
   c.a+=inp.steer*((c.police?TURN*.7:TURN)-.9*Math.min(1,Math.abs(fwd)/MAXV))*f*dt*(fwd<0?-1:1);
   ca=Math.cos(c.a);sa=Math.sin(c.a);
@@ -690,9 +733,9 @@ function stepCar(c,inp,dt,racing){
     if(o.police&&!c.police&&!c.finished&&racing&&now>c.immune&&d<34)bust(c,o);
   }
   // nitro pickups
-  for(const p of game.pick){const tk=p.taken[c.id];if(tk&&now-tk<8000)continue;if(Math.hypot(c.x-p.x,c.y-p.y)<42){p.taken[c.id]=now;c.nitro=Math.min(100,c.nitro+NITRO_GAIN);if(c===game.me)beep(880,.08,.05);}}
+  for(const p of game.pick){const tk=p.taken[c.id];if(tk&&now-tk<8000)continue;if(Math.hypot(c.x-p.x,c.y-p.y)<42*(1+.15*lv)){p.taken[c.id]=now;c.nitro=Math.min(100,c.nitro+NITRO_GAIN*(1+.25*lv));if(c===game.me)beep(880,.08,.05);}}
   // lost? put back on the road
-  if(!c.police)rampCheck(c);
+  if(!c.police){rampCheck(c);hazardCheck(c);}
   if(!c.police&&dist>(c.sc?c.sc.width:T.width)/2+420){const P=c.sc?c.sc.pts[c.si]:T.pts[c.idx],an=c.sc?c.sc.ang[c.si]:T.ang[c.idx];c.x=P.x;c.y=P.y;c.a=an;c.vx=c.vy=0;}
   checkFinish(c);
 }
@@ -712,8 +755,12 @@ function loop(t){
   requestAnimationFrame(loop);
   const dt=Math.min(.05,(t-last)/1000);last=t;game.now=t;
   const racing=t>=game.goAt;
-  let ref=-1e9,lead=-1e9;for(const c of game.cars){if(c.police||c.finished)continue;lead=Math.max(lead,c.prog);if(c.human)ref=Math.max(ref,c.prog);}game.refProg=ref>-1e9?ref:game.me.prog;game.leadProg=lead;
+  let ref=-1e9,lead=-1e9;
+  for(const c of game.cars){if(c.police||c.finished)continue;lead=Math.max(lead,c.prog);
+    if(c.human){if(racing&&Math.abs(c.speed)<25)c.idleT=(c.idleT||0)+dt;else c.idleT=0;if(c.idleT<3)ref=Math.max(ref,c.prog);}}
+  game.refActive=ref>-1e9;game.refProg=ref;game.leadProg=lead;
   game.bz+=((game.me.boost?1:0)-game.bz)*Math.min(1,dt*6);
+  if(game.me.lap>game.lastLap){if(game.me.lap>=1&&!game.me.finished){note('LAP '+(game.me.lap+1)+' - CAR UPGRADED!\n+Speed  +Nitro pickups',2600);beep(700,.1,.06);beep(1050,.16,.06);}game.lastLap=game.me.lap;}
   if(game.me.boost&&!game.prevBoost){beep(520,.08,.05);beep(980,.14,.05);}game.prevBoost=game.me.boost;
   for(const c of game.cars){
     if(c.ctrl==='me')stepCar(c,c.finished?aiInput(c):readInput(),dt,racing);
@@ -728,7 +775,8 @@ function loop(t){
   else if(rem>-.9){if(game.lastCount!==0){game.lastCount=0;beep(880,.35);}$('banner').textContent='GO!';}
   else $('banner').textContent='';
   game.sendT+=dt;
-  if(game.sendT>=1/SEND_HZ&&room.ch){game.sendT=0;const arr=[];
+  const hz=Math.max(5,Math.min(SEND_HZ,Math.floor(70/Math.max(1,room.players.length))));
+  if(game.sendT>=1/hz&&room.ch){game.sendT=0;const arr=[];
     for(const c of game.cars)if(c.ctrl==='me'||c.ctrl==='ai'){const r=v=>Math.round(v*10)/10;arr.push([c.id,r(c.x),r(c.y),Math.round(c.a*100)/100,r(c.speed),r(c.prog||0),c.boost?1:0,c.finished?c.ft:null,Math.round(c.z||0),Math.round((c.pitch||0)*100)/100,Math.round((c.roll||0)*100)/100]);}
     room.ch.send({type:'broadcast',event:'st',payload:{c:arr}});}
   render(dt);hud(dt);
@@ -837,6 +885,15 @@ function makeRamp(r,tex){
   const back=new THREE.Mesh(new THREE.PlaneGeometry(RW,RH),sm);back.rotation.y=Math.PI/2;back.position.set(RL,RH/2,0);g1.add(back);
   return g1;
 }
+function makeHaz(h,tex){
+  const g1=new THREE.Group();g1.position.set(h.x,0,h.y);
+  const L=c=>new THREE.MeshLambertMaterial({color:c});
+  if(h.k===0){const b=new THREE.Mesh(new THREE.CylinderGeometry(9,9,22,10),L(0xff6a00));b.position.y=11;const band=new THREE.Mesh(new THREE.CylinderGeometry(9.4,9.4,5,10),L(0xffffff));band.position.y=12;g1.add(b,band);}
+  else if(h.k===1){const c=new THREE.Mesh(new THREE.ConeGeometry(7,20,10),L(0xff7a1a));c.position.y=10;const base=new THREE.Mesh(new THREE.BoxGeometry(14,2,14),L(0x222222));base.position.y=1;g1.add(c,base);}
+  else if(h.k===2){const o=new THREE.Mesh(new THREE.CircleGeometry(h.r,24),new THREE.MeshBasicMaterial({color:0x07090d,transparent:true,opacity:.9}));o.rotation.x=-Math.PI/2;o.position.y=1.7;g1.add(o);}
+  else{const b=new THREE.Mesh(new THREE.BoxGeometry(34,17,17),new THREE.MeshBasicMaterial({map:tex}));b.position.y=8.5;g1.add(b);}
+  return g1;
+}
 function resetStreak(m,init){const t=Math.random()*6.283,r=60+Math.random()*380;m.position.set(Math.cos(t)*r,Math.sin(t)*r*.55-10,-(init?150+Math.random()*1100:1250+Math.random()*250));}
 function setup3D(){
   const T=game.track,th=T.theme;
@@ -862,7 +919,7 @@ function setup3D(){
   scene.add(sg);
   if(G3&&G3.sgrp)camera.remove(G3.sgrp);
   G3={cars:{},picks:[],decor:[]};
-  const rtex=stripeTex();for(const r of T.ramps)scene.add(makeRamp(r,rtex));
+  const rtex=stripeTex();for(const r of game.ramps)scene.add(makeRamp(r,rtex));for(const h of game.haz)scene.add(makeHaz(h,rtex));
   scene.add(camera);
   const sgrp=new THREE.Group(),smat=new THREE.MeshBasicMaterial({color:0xcff6ff,transparent:true,opacity:0,depthWrite:false});
   G3.streaks=[];G3.sgrp=sgrp;G3.smat=smat;
@@ -903,11 +960,12 @@ function hud(dt){
   const rk=ranking();const pos=rk.indexOf(me)+1;
   $('pos').innerHTML=pos+'<small>/'+GRID+'</small>';
   const lap=clamp(Math.floor(me.prog/N)+1,1,game.loops),secs=Math.max(0,(game.now-game.goAt)/1000);
-  $('lap').textContent=me.finished?'FINISHED':'Lap '+lap+' / '+game.loops+'  •  '+Math.floor(secs/60)+':'+String(Math.floor(secs%60)).padStart(2,'0');
+  $('lap').textContent=me.finished?'FINISHED':'Lap '+lap+' / '+game.loops+'  •  Lv '+(1+Math.min(5,Math.max(0,me.lap)))+'  •  '+Math.floor(secs/60)+':'+String(Math.floor(secs%60)).padStart(2,'0');
   $('nb').style.width=me.nitro+'%';$('nw').classList.toggle('on',me.boost);$('hud').classList.toggle('boost',!!me.boost);
   $('spd').innerHTML=Math.round(Math.max(0,me.speed)*.55)+' <small>km/h</small>';
   let pn=false;for(const c of game.cars)if(c.police&&!c.gone&&Math.hypot(c.x-me.x,c.y-me.y)<700)pn=true;
   $('warn').style.display=(pn&&game.now>me.immune)?'block':'none';
+  const nt=$('note');if(game.noteT>game.now){nt.style.display='block';nt.textContent=game.note;}else nt.style.display='none';
   game.boardT+=dt;
   if(game.boardT>.25){game.boardT=0;
     let h='';rk.forEach((c,i)=>{if(i<5||c===me){h+='<div class="'+(c===me?'me':'')+'">'+(i+1)+'. '+esc(c.name)+'</div>';}});
